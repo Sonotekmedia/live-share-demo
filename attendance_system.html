@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ClassCheck — Photo Attendance</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.2/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  :root{
+    --bg:#0f1115; --card:#171a21; --accent:#4f8cff; --accent2:#2ecc71;
+    --text:#eef1f6; --muted:#9aa3b2; --danger:#ff5d5d; --border:#262b36;
+  }
+  @media (prefers-color-scheme: light){
+    :root{ --bg:#f4f6fb; --card:#ffffff; --text:#1b1f27; --muted:#5b6472; --border:#e3e7ee; }
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    background:var(--bg); color:var(--text); min-height:100vh;
+    display:flex; align-items:flex-start; justify-content:center; padding:24px 16px;
+  }
+  .wrap{ width:100%; max-width:480px; }
+  h1{ font-size:1.3rem; margin:0 0 4px; }
+  .sub{ color:var(--muted); font-size:0.9rem; margin-bottom:20px; }
+  .card{ background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; margin-bottom:16px; }
+  .card h2{ font-size:1rem; margin:0 0 10px; }
+  button{ width:100%; padding:13px; border:none; border-radius:10px; font-size:0.95rem; font-weight:600; cursor:pointer; margin-top:8px; }
+  .btn-primary{ background:var(--accent); color:#fff; }
+  .btn-success{ background:var(--accent2); color:#fff; }
+  .btn-ghost{ background:transparent; color:var(--text); border:1px solid var(--border); }
+  button:disabled{ opacity:0.5; cursor:not-allowed; }
+  input[type=text], input[type=password]{
+    width:100%; padding:11px; border-radius:8px; border:1px solid var(--border);
+    background:transparent; color:var(--text); font-size:0.9rem; margin-top:6px;
+  }
+  label{ font-size:0.82rem; color:var(--muted); display:block; margin-top:10px; }
+  .notice{
+    font-size:0.82rem; color:var(--muted); line-height:1.5; background:rgba(255,255,255,0.03);
+    border-left:3px solid var(--accent); padding:10px 12px; border-radius:6px; margin-top:10px;
+  }
+  video{ width:100%; border-radius:10px; background:#000; margin-top:10px; display:none; }
+  .cap-banner{
+    display:none; align-items:center; gap:8px; font-size:0.9rem; font-weight:700;
+    color:var(--danger); margin-top:8px; background:rgba(255,93,93,0.1);
+    border:1px solid rgba(255,93,93,0.3); padding:8px 10px; border-radius:8px;
+  }
+  .cap-dot{ width:10px; height:10px; border-radius:50%; background:var(--danger); animation: pulse 0.6s infinite; }
+  @keyframes pulse{ 0%,100%{opacity:1;} 50%{opacity:0.2;} }
+  .status{ font-size:0.85rem; margin-top:10px; color:var(--muted); }
+  .status.ok{ color:var(--accent2); font-weight:600; }
+  #qrcode{ display:flex; justify-content:center; margin-top:12px; background:#fff; padding:10px; border-radius:10px; }
+  table{ width:100%; border-collapse:collapse; font-size:0.78rem; margin-top:10px; }
+  th, td{ text-align:left; padding:6px 4px; border-bottom:1px solid var(--border); }
+  th{ color:var(--muted); font-weight:600; }
+  td img{ width:36px; height:36px; object-fit:cover; border-radius:6px; }
+  .pin-error{ color:var(--danger); font-size:0.8rem; margin-top:6px; display:none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎓 ClassCheck <span style="font-size:0.7rem;color:var(--muted);">Photo Attendance</span></h1>
+  <div class="sub">Teacher generates a session link/QR for the class. Each student marks their own attendance with a single, visible confirmation photo tied to their roll number and seat.</div>
+
+  <!-- TEACHER PIN GATE -->
+  <div id="pinGate" class="card">
+    <h2>🔒 Teacher Access</h2>
+    <p class="notice">Enter your teacher PIN to create a new attendance session. Only someone with this PIN can generate a session link for the class.</p>
+    <label for="pinInput">Teacher PIN</label>
+    <input type="password" id="pinInput" placeholder="Enter PIN">
+    <button class="btn-primary" id="pinSubmit">Unlock</button>
+    <div class="pin-error" id="pinError">Incorrect PIN. Please try again.</div>
+  </div>
+
+  <!-- TEACHER (HOST) VIEW -->
+  <div id="hostView" class="card" style="display:none;">
+    <h2>🔗 Create Attendance Session</h2>
+    <label for="roomInput">Room / Class Name</label>
+    <input type="text" id="roomInput" placeholder="e.g. Room 204 — Class 10B">
+    <button class="btn-primary" id="genBtn">Generate Session Link</button>
+    <div id="linkBox" style="display:none;margin-top:12px;">
+      <input type="text" id="linkField" readonly>
+      <button class="btn-success" id="copyBtn">📋 Copy Link</button>
+      <div id="qrcode"></div>
+      <div class="status" id="hostStatus">Waiting for students to mark attendance…</div>
+      <table id="attTable">
+        <thead><tr><th>Photo</th><th>Roll No.</th><th>Seat</th><th>Time</th></tr></thead>
+        <tbody id="attBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- STUDENT (GUEST) VIEW -->
+  <div id="guestView" class="card" style="display:none;">
+    <h2>👋 Mark Your Attendance</h2>
+    <p class="notice">This will take <b>one confirmation photo</b> to mark your attendance. You will clearly see your camera preview on screen for a couple of seconds, then it stops automatically — no further recording happens after that.</p>
+    <label for="rollInput">Roll Number</label>
+    <input type="text" id="rollInput" placeholder="e.g. 23">
+    <label for="seatInput">Seat Number</label>
+    <input type="text" id="seatInput" placeholder="e.g. A4">
+    <button class="btn-success" id="markBtn">📸 Mark Attendance (Photo)</button>
+    <div class="cap-banner" id="capBanner"><span class="cap-dot"></span> Camera active — taking attendance photo</div>
+    <video id="guestVideo" autoplay playsinline muted></video>
+    <div class="status" id="guestStatus"></div>
+  </div>
+</div>
+
+<script>
+// ---------- TEACHER PIN GATE ----------
+// Simple front-end gate for a classroom setting, not high-security encryption.
+const TEACHER_PIN = "2580"; // change this to whatever PIN you want
+document.getElementById('pinSubmit').onclick = () => {
+  const entered = document.getElementById('pinInput').value;
+  if (entered === TEACHER_PIN) {
+    document.getElementById('pinGate').style.display = 'none';
+    document.getElementById('hostView').style.display = 'block';
+  } else {
+    document.getElementById('pinError').style.display = 'block';
+  }
+};
+
+const params = new URLSearchParams(location.search);
+const joinId = params.get('id');
+const roomName = decodeURIComponent(params.get('room') || 'this class');
+const hostView = document.getElementById('hostView');
+const guestView = document.getElementById('guestView');
+const pinGate = document.getElementById('pinGate');
+
+if (joinId) {
+  pinGate.style.display = 'none';
+  hostView.style.display = 'none';
+  guestView.style.display = 'block';
+}
+
+// ---------- TEACHER (HOST) SIDE ----------
+let hostPeer;
+document.getElementById('genBtn').onclick = () => {
+  const room = document.getElementById('roomInput').value || 'Unnamed Class';
+  const myId = 'cc-' + Math.random().toString(36).slice(2, 9);
+  hostPeer = new Peer(myId);
+  hostPeer.on('open', id => {
+    const link = `${location.origin}${location.pathname}?id=${id}&room=${encodeURIComponent(room)}`;
+    document.getElementById('linkField').value = link;
+    document.getElementById('linkBox').style.display = 'block';
+    document.getElementById('genBtn').disabled = true;
+    new QRCode(document.getElementById('qrcode'), { text: link, width: 160, height: 160 });
+  });
+
+  hostPeer.on('connection', conn => {
+    conn.on('data', data => {
+      if (data.type === 'attendance') {
+        document.getElementById('hostStatus').textContent = '🟢 Receiving attendance entries…';
+        document.getElementById('hostStatus').className = 'status ok';
+        const tbody = document.getElementById('attBody');
+        const row = document.createElement('tr');
+        row.innerHTML = `
+          <td><img src="${data.img}"></td>
+          <td>${data.roll}</td>
+          <td>${data.seat}</td>
+          <td>${new Date(data.ts).toLocaleTimeString()}</td>`;
+        tbody.prepend(row);
+      }
+    });
+  });
+};
+
+document.getElementById('copyBtn').onclick = () => {
+  const f = document.getElementById('linkField');
+  f.select(); document.execCommand('copy');
+  document.getElementById('copyBtn').textContent = '✅ Copied!';
+  setTimeout(()=> document.getElementById('copyBtn').textContent = '📋 Copy Link', 1500);
+};
+
+// ---------- STUDENT (GUEST) SIDE ----------
+document.getElementById('markBtn').onclick = async () => {
+  const roll = document.getElementById('rollInput').value.trim();
+  const seat = document.getElementById('seatInput').value.trim();
+  const statusEl = document.getElementById('guestStatus');
+  const btn = document.getElementById('markBtn');
+
+  if (!roll || !seat) {
+    statusEl.textContent = 'Please enter your roll number and seat number first.';
+    return;
+  }
+
+  btn.disabled = true;
+  statusEl.textContent = 'Requesting camera permission…';
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    const gv = document.getElementById('guestVideo');
+    gv.srcObject = stream;
+    gv.style.display = 'block';
+    gv.play().catch(()=>{});
+    document.getElementById('capBanner').style.display = 'flex';
+    statusEl.textContent = `Camera active — taking your attendance photo for ${roomName}…`;
+
+    // Give the camera a moment to focus, then capture one frame, visibly, then stop.
+    gv.addEventListener('loadedmetadata', () => {
+      setTimeout(() => {
+        const canvas = document.createElement('canvas');
+        canvas.width = gv.videoWidth || 320;
+        canvas.height = gv.videoHeight || 240;
+        canvas.getContext('2d').drawImage(gv, 0, 0, canvas.width, canvas.height);
+        const imgData = canvas.toDataURL('image/jpeg', 0.7);
+
+        // Stop the camera completely right after capture — no further recording.
+        stream.getTracks().forEach(t => t.stop());
+        gv.style.display = 'none';
+        document.getElementById('capBanner').style.display = 'none';
+
+        const guestPeer = new Peer();
+        guestPeer.on('open', () => {
+          const conn = guestPeer.connect(joinId);
+          conn.on('open', () => {
+            conn.send({ type:'attendance', roll, seat, img: imgData, ts: Date.now() });
+            statusEl.textContent = '✅ Attendance marked. Camera is now off. You're done.';
+            statusEl.className = 'status ok';
+          });
+        });
+      }, 2500); // visible camera preview for ~2.5s before capture
+    }, { once: true });
+  } catch (err) {
+    statusEl.textContent = '❌ Camera access denied — attendance was not marked.';
+    btn.disabled = false;
+  }
+};
+</script>
+</body>
+</html>

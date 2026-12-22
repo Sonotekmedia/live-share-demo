@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ExamWatch Pro — Live Monitoring</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.2/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  :root{
+    --bg1:#0b0e14; --bg2:#121726; --card:#171d2e; --card2:#1d2438;
+    --accent:#6e8bff; --accent2:#7bf1a8; --danger:#ff5d7a;
+    --text:#eef1fb; --muted:#8992ab; --border:#262e45;
+  }
+  @media (prefers-color-scheme: light){
+    :root{ --bg1:#eef1fb; --bg2:#f7f9ff; --card:#ffffff; --card2:#f3f5fc;
+      --text:#1a1f2e; --muted:#5c6480; --border:#e2e6f3; }
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; font-family:'Poppins',sans-serif;
+    background:radial-gradient(circle at top left, var(--bg2), var(--bg1) 70%);
+    color:var(--text); min-height:100vh;
+    display:flex; align-items:flex-start; justify-content:center; padding:28px 14px 60px;
+  }
+  .wrap{ width:100%; max-width:560px; }
+  .brand{ display:flex; align-items:center; gap:10px; margin-bottom:4px; }
+  .brand-badge{
+    width:38px; height:38px; border-radius:11px;
+    background:linear-gradient(135deg,var(--accent),#9f6eff);
+    display:flex; align-items:center; justify-content:center; font-size:1.1rem;
+    box-shadow:0 6px 18px rgba(110,139,255,0.35);
+  }
+  h1{ font-size:1.35rem; margin:0; font-weight:700; letter-spacing:-0.02em; }
+  .sub{ color:var(--muted); font-size:0.88rem; margin:6px 0 22px; line-height:1.55; }
+  .card{
+    background:var(--card); border:1px solid var(--border); border-radius:18px;
+    padding:20px; margin-bottom:18px; box-shadow:0 10px 30px rgba(0,0,0,0.18);
+  }
+  .card h2{ font-size:1.02rem; margin:0 0 12px; font-weight:600; display:flex; align-items:center; gap:8px; }
+  button{
+    border:none; border-radius:12px; font-size:0.92rem; font-weight:600;
+    cursor:pointer; padding:14px; width:100%; margin-top:10px;
+    transition:transform .15s ease, opacity .15s ease; font-family:inherit;
+  }
+  button:active{ transform:scale(0.98); }
+  button:disabled{ opacity:0.45; cursor:not-allowed; }
+  .btn-primary{ background:linear-gradient(135deg,var(--accent),#9f6eff); color:#fff; }
+  .btn-success{ background:linear-gradient(135deg,#34d399,var(--accent2)); color:#06261b; }
+  .btn-danger{ background:linear-gradient(135deg,#ff5d7a,#ff8a65); color:#fff; }
+  .btn-ghost{ background:transparent; color:var(--text); border:1px solid var(--border); }
+  .btn-row{ display:flex; gap:10px; }
+  .btn-row button{ margin-top:10px; }
+  input[type=text], input[type=password]{
+    width:100%; padding:12px 14px; border-radius:10px; border:1px solid var(--border);
+    background:var(--card2); color:var(--text); font-size:0.9rem; margin-top:6px; font-family:inherit;
+  }
+  label{ font-size:0.78rem; color:var(--muted); display:block; margin-top:12px; font-weight:500; }
+  .notice{
+    font-size:0.82rem; color:var(--muted); line-height:1.6; background:rgba(110,139,255,0.08);
+    border-left:3px solid var(--accent); padding:12px 14px; border-radius:8px; margin-top:4px;
+  }
+  .consent{
+    font-size:0.86rem; line-height:1.65; background:rgba(255,93,122,0.08);
+    border:1px solid rgba(255,93,122,0.3); padding:14px; border-radius:12px; margin-bottom:6px;
+  }
+  video{ width:100%; border-radius:14px; background:#000; margin-top:12px; display:none; }
+  .rec-banner{
+    display:none; align-items:center; gap:12px; margin-top:14px;
+    background:rgba(255,93,122,0.1); border:1px solid rgba(255,93,122,0.35);
+    padding:14px 16px; border-radius:14px;
+  }
+  .rec-dot{ width:13px; height:13px; border-radius:50%; background:var(--danger); flex-shrink:0; animation: pulse 1.1s infinite; box-shadow:0 0 0 0 rgba(255,93,122,0.6); }
+  @keyframes pulse{ 0%{box-shadow:0 0 0 0 rgba(255,93,122,0.55);} 70%{box-shadow:0 0 0 10px rgba(255,93,122,0);} 100%{box-shadow:0 0 0 0 rgba(255,93,122,0);} }
+  .rec-title{ font-weight:700; color:var(--danger); font-size:0.95rem; }
+  .rec-timer{ font-size:0.82rem; color:var(--muted); margin-top:2px; font-variant-numeric:tabular-nums; }
+  .status{ font-size:0.85rem; margin-top:12px; color:var(--muted); }
+  .status.ok{ color:#34d399; font-weight:600; }
+  .status.err{ color:var(--danger); font-weight:600; }
+  #qrcode{ display:flex; justify-content:center; margin-top:14px; background:#fff; padding:12px; border-radius:14px; }
+  .link-box{ display:flex; gap:8px; margin-top:12px; }
+  .link-box input{ margin-top:0; }
+  .copy-btn{ width:auto; padding:12px 16px; margin-top:0; white-space:nowrap; }
+  .pin-error{ color:var(--danger); font-size:0.8rem; margin-top:8px; display:none; }
+  .grid{ display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:16px; }
+  @media (max-width:420px){ .grid{ grid-template-columns:1fr; } }
+  .student-card{
+    background:var(--card2); border:1px solid var(--border); border-radius:14px; padding:12px;
+    animation:fadeIn .35s ease;
+  }
+  @keyframes fadeIn{ from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);} }
+  .thumbs{ display:flex; gap:6px; }
+  .thumbs img{ width:50%; aspect-ratio:4/3; object-fit:cover; border-radius:8px; background:#000; }
+  .sc-name{ font-weight:600; font-size:0.88rem; margin-top:8px; }
+  .sc-meta{ font-size:0.72rem; color:var(--muted); margin-top:2px; }
+  .sc-live{ display:inline-flex; align-items:center; gap:5px; font-size:0.72rem; font-weight:700; color:#34d399; margin-top:4px; }
+  .sc-live .dot{ width:7px; height:7px; border-radius:50%; background:#34d399; animation:pulse2 1.2s infinite; }
+  @keyframes pulse2{ 0%,100%{opacity:1;} 50%{opacity:0.3;} }
+  .sc-live.off{ color:var(--muted); }
+  .sc-live.off .dot{ background:var(--muted); animation:none; }
+  .stop-one{ background:rgba(255,93,122,0.12); color:var(--danger); font-size:0.76rem; padding:8px; margin-top:8px; border-radius:8px; }
+  .empty-hint{ font-size:0.82rem; color:var(--muted); text-align:center; padding:20px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><div class="brand-badge">🛰️</div><h1>ExamWatch <span style="color:var(--muted);font-weight:500;">Pro</span></h1></div>
+  <div class="sub">Organizer starts a session and shares one link/QR (WhatsApp works fine). Each student taps one button to go live — camera + screen stay on, visibly, until the organizer stops it.</div>
+
+  <!-- ORGANIZER PIN GATE -->
+  <div id="pinGate" class="card">
+    <h2>🔒 Organizer Access</h2>
+    <p class="notice">Enter the organizer PIN to create a session.</p>
+    <label for="pinInput">PIN</label>
+    <input type="password" id="pinInput" placeholder="••••">
+    <button class="btn-primary" id="pinSubmit">Unlock</button>
+    <div class="pin-error" id="pinError">Incorrect PIN, try again.</div>
+  </div>
+
+  <!-- ORGANIZER (HOST) VIEW -->
+  <div id="hostView" class="card" style="display:none;">
+    <h2>🔗 Create Session</h2>
+    <label for="examInput">Exam / Class Name</label>
+    <input type="text" id="examInput" placeholder="e.g. Grade 10 — Science Final">
+    <button class="btn-primary" id="genBtn">Generate Link</button>
+    <div id="linkBox" style="display:none;">
+      <div class="link-box">
+        <input type="text" id="linkField" readonly>
+        <button class="btn-success copy-btn" id="copyBtn">📋 Copy</button>
+      </div>
+      <div id="qrcode"></div>
+      <div class="status" id="hostStatus">Waiting for students to join…</div>
+      <div class="btn-row">
+        <button class="btn-danger" id="stopAllBtn">⏹ Stop All</button>
+        <button class="btn-ghost" id="downloadBtn">⬇ Download ZIP</button>
+      </div>
+      <div class="grid" id="studentGrid"></div>
+      <div class="empty-hint" id="emptyHint">No students connected yet.</div>
+    </div>
+  </div>
+
+  <!-- STUDENT (GUEST) VIEW -->
+  <div id="guestView" class="card" style="display:none;">
+    <div id="consentBox">
+      <h2>📝 Join Session</h2>
+      <div class="consent" id="consentText">Loading session details…</div>
+      <button class="btn-success" id="startBtn">✅ Allow &amp; Start Monitoring</button>
+      <button class="btn-ghost" id="declineBtn">❌ Don't Start</button>
+    </div>
+    <div class="rec-banner" id="recBanner">
+      <span class="rec-dot"></span>
+      <div>
+        <div class="rec-title">Live — Monitoring Active</div>
+        <div class="rec-timer" id="elapsedTimer">00:00 elapsed</div>
+        <div class="rec-timer" id="lastCapture"></div>
+      </div>
+    </div>
+    <video id="guestVideo" autoplay playsinline muted></video>
+    <div class="status" id="guestStatus"></div>
+  </div>
+</div>
+
+<script>
+// ---------- ORGANIZER PIN GATE ----------
+const ORGANIZER_PIN = "2580";
+document.getElementById('pinSubmit').onclick = () => {
+  const entered = document.getElementById('pinInput').value;
+  if (entered === ORGANIZER_PIN) {
+    document.getElementById('pinGate').style.display = 'none';
+    document.getElementById('hostView').style.display = 'block';
+  } else {
+    document.getElementById('pinError').style.display = 'block';
+  }
+};
+
+const params = new URLSearchParams(location.search);
+const joinId = params.get('id');
+const examName = decodeURIComponent(params.get('exam') || 'this session');
+const hostView = document.getElementById('hostView');
+const guestView = document.getElementById('guestView');
+const pinGate = document.getElementById('pinGate');
+
+if (joinId) {
+  pinGate.style.display = 'none';
+  hostView.style.display = 'none';
+  guestView.style.display = 'block';
+  document.getElementById('consentText').innerHTML =
+    `This is a monitored session for <b>${examName}</b>. Once you tap Start, your <b>camera</b> and <b>screen</b> will stay live and visible (a red banner stays on your screen the whole time) and periodic captures are sent to the organizer. It only stops when the organizer ends it, or you close this tab. By tapping Start you agree.`;
+}
+
+// ---------- ORGANIZER (HOST) SIDE ----------
+let hostPeer;
+const students = {}; // id -> {conn, name, camImg, scrImg, lastTs, el, live}
+let studentCounter = 0;
+
+document.getElementById('genBtn').onclick = () => {
+  const exam = document.getElementById('examInput').value || 'Unnamed Session';
+  const myId = 'ewp-' + Math.random().toString(36).slice(2, 9);
+  hostPeer = new Peer(myId);
+  hostPeer.on('open', id => {
+    const link = `${location.origin}${location.pathname}?id=${id}&exam=${encodeURIComponent(exam)}`;
+    document.getElementById('linkField').value = link;
+    document.getElementById('linkBox').style.display = 'block';
+    document.getElementById('genBtn').disabled = true;
+    new QRCode(document.getElementById('qrcode'), { text: link, width: 160, height: 160 });
+  });
+
+  hostPeer.on('connection', conn => {
+    conn.on('data', data => {
+      if (data.type === 'joined') {
+        studentCounter++;
+        ensureStudent(conn, 'Student ' + studentCounter);
+      }
+      if (data.type === 'snapshot') {
+        const s = students[conn.peer];
+        if (!s) return;
+        s.lastTs = data.ts;
+        if (data.kind === 'cam') s.camImg = data.img;
+        if (data.kind === 'scr') s.scrImg = data.img;
+        if (!s.photos) s.photos = [];
+        s.photos.push({ kind: data.kind, img: data.img, ts: data.ts });
+        renderStudent(conn.peer);
+      }
+      if (data.type === 'ended') {
+        const s = students[conn.peer];
+        if (s) { s.live = false; renderStudent(conn.peer); }
+      }
+    });
+    conn.on('close', () => {
+      const s = students[conn.peer];
+      if (s) { s.live = false; renderStudent(conn.peer); }
+    });
+  });
+};
+
+function ensureStudent(conn, name) {
+  if (students[conn.peer]) return;
+  students[conn.peer] = { conn, name, camImg: '', scrImg: '', lastTs: Date.now(), live: true, photos: [] };
+  document.getElementById('emptyHint').style.display = 'none';
+  renderStudent(conn.peer);
+  document.getElementById('hostStatus').textContent = '🟢 Students connecting…';
+  document.getElementById('hostStatus').className = 'status ok';
+}
+
+function renderStudent(peerId) {
+  const s = students[peerId];
+  const grid = document.getElementById('studentGrid');
+  let card = document.getElementById('card-' + peerId);
+  if (!card) {
+    card = document.createElement('div');
+    card.className = 'student-card';
+    card.id = 'card-' + peerId;
+    grid.appendChild(card);
+  }
+  const ago = Math.max(0, Math.round((Date.now() - s.lastTs) / 1000));
+  card.innerHTML = `
+    <div class="thumbs">
+      <img src="${s.camImg || ''}" alt="camera">
+      <img src="${s.scrImg || ''}" alt="screen">
+    </div>
+    <div class="sc-name">${s.name}</div>
+    <div class="sc-meta">Last capture: ${ago}s ago</div>
+    <div class="sc-live ${s.live ? '' : 'off'}"><span class="dot"></span>${s.live ? 'Live' : 'Stopped'}</div>
+    ${s.live ? `<button class="stop-one" onclick="stopOne('${peerId}')">⏹ Stop this student</button>` : ''}
+  `;
+}
+
+function stopOne(peerId) {
+  const s = students[peerId];
+  if (s && s.conn && s.conn.open) s.conn.send({ type: 'stop' });
+  if (s) { s.live = false; renderStudent(peerId); }
+}
+
+document.getElementById('stopAllBtn').onclick = () => {
+  Object.keys(students).forEach(id => stopOne(id));
+};
+
+document.getElementById('copyBtn').onclick = () => {
+  const f = document.getElementById('linkField');
+  f.select(); document.execCommand('copy');
+  document.getElementById('copyBtn').textContent = '✅ Copied';
+  setTimeout(()=> document.getElementById('copyBtn').textContent = '📋 Copy', 1500);
+};
+
+document.getElementById('downloadBtn').onclick = async () => {
+  const zip = new JSZip();
+  let csv = 'Student,Type,Timestamp\n';
+  Object.values(students).forEach(s => {
+    (s.photos || []).forEach(p => {
+      const base64 = p.img.split(',')[1];
+      if (!base64) return;
+      zip.file(`${s.name}/${p.kind}_${p.ts}.jpg`, base64, { base64: true });
+      csv += `${s.name},${p.kind},${new Date(p.ts).toISOString()}\n`;
+    });
+  });
+  zip.file('summary.csv', csv);
+  const blob = await zip.generateAsync({ type: 'blob' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'examwatch_report.zip';
+  a.click();
+  URL.revokeObjectURL(url);
+};
+
+// ---------- STUDENT (GUEST) SIDE ----------
+let camStream = null, scrStream = null, snapTimer = null, elapsedTimer = null, conn = null;
+const SNAP_INTERVAL = 10; // seconds
+let startedAt = null;
+
+document.getElementById('declineBtn').onclick = () => {
+  document.getElementById('guestStatus').textContent = "You chose not to start — nothing was shared.";
+  document.getElementById('consentBox').style.display = 'none';
+};
+
+document.getElementById('startBtn').onclick = async () => {
+  const statusEl = document.getElementById('guestStatus');
+  const btn = document.getElementById('startBtn');
+  btn.disabled = true;
+
+  try {
+    statusEl.textContent = 'Requesting camera permission…';
+    camStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+
+    statusEl.textContent = 'Now choose your screen/tab to share…';
+    scrStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+
+    document.getElementById('consentBox').style.display = 'none';
+    const gv = document.getElementById('guestVideo');
+    gv.srcObject = camStream;
+    gv.style.display = 'block';
+    gv.play().catch(()=>{});
+    document.getElementById('recBanner').style.display = 'flex';
+    statusEl.textContent = `🟢 Monitoring live for ${examName}.`;
+    statusEl.className = 'status ok';
+    startedAt = Date.now();
+
+    // if student stops screen share from the browser's own control, end everything
+    scrStream.getVideoTracks()[0].addEventListener('ended', () => endExam());
+
+    const scrVideo = document.createElement('video');
+    scrVideo.srcObject = scrStream; scrVideo.muted = true; scrVideo.playsInline = true;
+    scrVideo.play().catch(()=>{});
+
+    const guestPeer = new Peer();
+    guestPeer.on('open', () => {
+      conn = guestPeer.connect(joinId);
+      conn.on('open', () => conn.send({ type: 'joined' }));
+      conn.on('data', data => { if (data.type === 'stop') endExam(); });
+
+      elapsedTimer = setInterval(updateElapsed, 1000);
+
+      gv.addEventListener('loadedmetadata', () => {
+        captureAndSend(gv, 'cam');
+        snapTimer = setInterval(() => {
+          captureAndSend(gv, 'cam');
+          captureAndSend(scrVideo, 'scr');
+        }, SNAP_INTERVAL * 1000);
+      }, { once: true });
+    });
+  } catch (err) {
+    statusEl.textContent = '❌ Permission denied — monitoring could not start.';
+    statusEl.className = 'status err';
+    btn.disabled = false;
+  }
+};
+
+function updateElapsed() {
+  const sec = Math.floor((Date.now() - startedAt) / 1000);
+  const m = Math.floor(sec / 60).toString().padStart(2, '0');
+  const s = (sec % 60).toString().padStart(2, '0');
+  document.getElementById('elapsedTimer').textContent = `${m}:${s} elapsed`;
+}
+
+function captureAndSend(video, kind) {
+  if (!video.videoWidth) return;
+  const canvas = document.createElement('canvas');
+  canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+  canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+  const imgData = canvas.toDataURL('image/jpeg', 0.55);
+  const ts = Date.now();
+  document.getElementById('lastCapture').textContent = `Last capture: ${new Date(ts).toLocaleTimeString()}`;
+  if (conn && conn.open) conn.send({ type: 'snapshot', kind, img: imgData, ts });
+}
+
+function endExam() {
+  if (snapTimer) clearInterval(snapTimer);
+  if (elapsedTimer) clearInterval(elapsedTimer);
+  if (camStream) camStream.getTracks().forEach(t => t.stop());
+  if (scrStream) scrStream.getTracks().forEach(t => t.stop());
+  if (conn && conn.open) conn.send({ type: 'ended' });
+  document.getElementById('recBanner').style.display = 'none';
+  document.getElementById('guestVideo').style.display = 'none';
+  document.getElementById('guestStatus').textContent = '✅ Monitoring ended. You may close this page now.';
+  document.getElementById('guestStatus').className = 'status';
+}
+</script>
+</body>
+</html>
